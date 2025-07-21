@@ -3,7 +3,6 @@ package migrate
 import (
 	"flag"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,7 +103,7 @@ func Run() error {
 
 		fmt.Printf("\033[33mMigrating:\033[0m %s\n", base)
 		start := time.Now()
-		content, err := ioutil.ReadFile(file)
+		content, err := os.ReadFile(file)
 		if err != nil {
 			return fmt.Errorf("failed to read migration file %s: %w", base, err)
 		}

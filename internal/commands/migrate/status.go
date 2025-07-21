@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"time"
 
 	"ccesarfp.com/dsa-tools/internal/utils"
 	_ "github.com/go-sql-driver/mysql"
@@ -89,53 +91,79 @@ func Status() error {
 	}
 
 	type migrationRow struct {
-		Name   string
-		Batch  string
-		Status string
+		Name      string
+		Status    string
+		AppliedAt string
 	}
-
 	var rowsData []migrationRow
-	maxName, maxBatch, maxStatus := len("Migration name"), len("Batch"), len("Status")
-
+	maxName, maxStatus, maxAppliedAt := len("Migration name"), len("Status"), len("Applied At")
 	for _, file := range files {
 		base := filepath.Base(file)
-		if _, ok := applied[base]; ok {
-			row := migrationRow{base, "1", "\033[32mRan\033[0m"} // Green
+		if appliedAt, ok := applied[base]; ok {
+			// Parse and format date to MM/DD/YYYY HH:MM:SS
+			formattedAt := appliedAt
+			if len(appliedAt) >= 19 {
+				if t, err := time.Parse("2006-01-02T15:04:05Z", appliedAt[:20]); err == nil {
+					formattedAt = t.Format("01/02/2006 15:04:05")
+				}
+			}
+			row := migrationRow{base, "\033[32mRan\033[0m", formattedAt}
 			rowsData = append(rowsData, row)
 			if len(base) > maxName {
 				maxName = len(base)
-			}
-			if len("1") > maxBatch {
-				maxBatch = len("1")
 			}
 			if len("Ran") > maxStatus {
 				maxStatus = len("Ran")
 			}
+			if len(formattedAt) > maxAppliedAt {
+				maxAppliedAt = len(formattedAt)
+			}
 		} else {
-			row := migrationRow{base, "1", "\033[33mPending\033[0m"} // Yellow
+			row := migrationRow{base, "\033[33mPending\033[0m", "-"}
 			rowsData = append(rowsData, row)
 			if len(base) > maxName {
 				maxName = len(base)
 			}
-			if len("1") > maxBatch {
-				maxBatch = len("1")
-			}
 			if len("Pending") > maxStatus {
 				maxStatus = len("Pending")
 			}
+			if len("-") > maxAppliedAt {
+				maxAppliedAt = len("-")
+			}
 		}
 	}
-
-	headerFmt := "| %-" + fmt.Sprintf("%d", maxName) + "s | %-" + fmt.Sprintf("%d", maxBatch) + "s | %-" + fmt.Sprintf("%d", maxStatus) + "s |\n"
-	sep := "+" + strings.Repeat("-", maxName+2) + "+" + strings.Repeat("-", maxBatch+2) + "+" + strings.Repeat("-", maxStatus+2) + "+"
-
+	// Minimum width for Status and Applied At
+	if maxStatus < 8 {
+		maxStatus = 8
+	}
+	if maxAppliedAt < 19 {
+		maxAppliedAt = 19
+	}
+	headerFmt := "| %-" + fmt.Sprintf("%d", maxName) + "s | %-" + fmt.Sprintf("%d", maxStatus) + "s | %-" + fmt.Sprintf("%d", maxAppliedAt) + "s |\n"
+	sep := "+" + strings.Repeat("-", maxName+2) + "+" + strings.Repeat("-", maxStatus+2) + "+" + strings.Repeat("-", maxAppliedAt+2) + "+"
 	fmt.Println(sep)
-	fmt.Printf(headerFmt, "Migration name", "Batch", "Status")
+	fmt.Printf(headerFmt, "Migration name", "Status", "Applied At")
 	fmt.Println(sep)
 	for _, row := range rowsData {
-		fmt.Printf(headerFmt, row.Name, row.Batch, row.Status)
+		statusClean := stripANSI(row.Status)
+		if len(statusClean) > maxStatus {
+			maxStatus = len(statusClean) + 1
+		}
+		fmt.Printf(
+			"| %-*s | %s%s | %-*s |\n",
+			maxName, row.Name,
+			row.Status, strings.Repeat(" ", maxStatus-len(statusClean)),
+			maxAppliedAt, row.AppliedAt,
+		)
 	}
 	fmt.Println(sep)
 
 	return nil
+}
+
+// Regex to remove ANSI escape sequences
+var ansiRegexp = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+func stripANSI(s string) string {
+	return ansiRegexp.ReplaceAllString(s, "")
 }
