@@ -40,6 +40,9 @@ func OpenMySQL(dsn string) (*sql.DB, error) {
 
 // EnsureMigrationsTable ensures the existence of the migration control table.
 func EnsureMigrationsTable(db *sql.DB, unique bool) error {
+	if db == nil {
+		return fmt.Errorf("db is nil")
+	}
 	uniqueStr := ""
 	if unique {
 		uniqueStr = "UNIQUE"

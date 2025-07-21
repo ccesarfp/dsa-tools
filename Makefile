@@ -26,10 +26,15 @@ build-docker:
 	@docker container create --name temp $(BUILD_NAME)
 	@docker container cp temp:/app/bin ./bin
 	@docker container rm temp
+	@docker image rm $(BUILD_NAME)
 
 .PHONY: clean
 clean:
 	@rm -rf $(BIN_DIR)
+
+.PHONY: test
+test:
+	@go test ./...
 
 .PHONY: help
 help:

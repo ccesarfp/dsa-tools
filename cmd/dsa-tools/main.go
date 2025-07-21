@@ -9,11 +9,15 @@ import (
 )
 
 func main() {
+	os.Exit(run())
+}
+
+func run() int {
 	if len(os.Args) < 2 {
 		fmt.Println("No command provided.")
 		fmt.Println(strings.Repeat("-", 60))
 		commands.HelpCommand()
-		os.Exit(1)
+		return 1
 	}
 
 	command := os.Args[1]
@@ -21,6 +25,7 @@ func main() {
 
 	if err := commands.Dispatch(command, args); err != nil {
 		fmt.Printf("Error: %v\n", err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
