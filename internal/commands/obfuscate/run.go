@@ -14,6 +14,8 @@ const (
 	obfuscatorPackage = "javascript-obfuscator"
 )
 
+var obfuscateJSFunc = obfuscateJS
+
 // Run obfuscates files in the given path according to the provided options.
 func Run() error {
 	if err := installJavascriptObfuscator(); err != nil {
@@ -61,9 +63,7 @@ func Run() error {
 	}
 
 	if *path == "" || *dest == "" {
-		fmt.Println("You must provide both --path and --dest")
-		fsFlag.Usage()
-		os.Exit(1)
+		return fmt.Errorf("you must provide both --path and --dest")
 	}
 
 	var files []string
@@ -101,7 +101,7 @@ func Run() error {
 			return fmt.Errorf("failed to read file %s: %w", file, err)
 		}
 
-		obfuscated := obfuscateJS(string(content), map[string]interface{}{
+		obfuscated := obfuscateJSFunc(string(content), map[string]interface{}{
 			"stringArray":                     *stringArray,
 			"stringArrayRotate":               *stringArrayRotate,
 			"stringArrayShuffle":              *stringArrayShuffle,

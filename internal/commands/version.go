@@ -7,7 +7,7 @@ import (
 
 const (
 	appName    = "dsa-tools"
-	appVersion = "1.0.0"
+	appVersion = "1.1.0"
 )
 
 // VersionCommand prints the CLI version.
