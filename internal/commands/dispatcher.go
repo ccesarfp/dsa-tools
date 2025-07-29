@@ -34,6 +34,7 @@ func Dispatch(command string, args []string) error {
 	case "version":
 		return VersionCommand()
 	default:
+		defer HelpCommand()
 		return errors.New("unknown command: " + command)
 	}
 }

@@ -1,4 +1,3 @@
-// internal/commands/install.go
 package commands
 
 import (
@@ -6,11 +5,19 @@ import (
 	"io"
 	"os"
 	"os/exec"
+
+	"ccesarfp.com/dsa-tools/internal/utils"
+)
+
+const (
+	dest = "/usr/local/bin/dsa-tools"
 )
 
 // InstallCommand copies the current binary to /usr/local/bin for global use.
 func InstallCommand() error {
-	dest := "/usr/local/bin/dsa-tools"
+	if utils.FileExists(dest) {
+		return fmt.Errorf("dsa-tools is already installed at %s", dest)
+	}
 
 	exePath, err := os.Executable()
 	if err != nil {
@@ -19,7 +26,6 @@ func InstallCommand() error {
 
 	fmt.Printf("Installing dsa-tools to %s...\n", dest)
 
-	// If not root, use sudo
 	if os.Geteuid() != 0 {
 		cmd := exec.Command("sudo", "cp", exePath, dest)
 		cmd.Stdin = os.Stdin
@@ -36,7 +42,6 @@ func InstallCommand() error {
 			return fmt.Errorf("sudo chmod failed: %w", err)
 		}
 	} else {
-		// If already root
 		if err := copyFile(exePath, dest); err != nil {
 			return err
 		}
@@ -45,17 +50,19 @@ func InstallCommand() error {
 		}
 	}
 
-	fmt.Println("✅ dsa-tools installed successfully!")
-	fmt.Println("You can now run: dsa-tools --help")
+	fmt.Println(utils.ApplyColor(utils.Green, "dsa-tools installed successfully!"))
+	fmt.Println("You can now run: dsa-tools help")
 	return nil
 }
 
 // UninstallCommand removes the dsa-tools binary from /usr/local/bin.
 func UninstallCommand() error {
-	dest := "/usr/local/bin/dsa-tools"
+	if !utils.FileExists(dest) {
+		return fmt.Errorf("dsa-tools is not installed at %s", dest)
+	}
+
 	fmt.Printf("Uninstalling dsa-tools from %s...\n", dest)
 
-	// If not root, use sudo
 	if os.Geteuid() != 0 {
 		cmd := exec.Command("sudo", "rm", "-f", dest)
 		cmd.Stdin = os.Stdin
@@ -65,16 +72,16 @@ func UninstallCommand() error {
 			return fmt.Errorf("sudo rm failed: %w", err)
 		}
 	} else {
-		if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
+		if err := os.Remove(dest); err != nil {
 			return fmt.Errorf("failed to remove binary: %w", err)
 		}
 	}
 
-	fmt.Println("✅ dsa-tools uninstalled successfully!")
+	fmt.Println(utils.ApplyColor(utils.Green, "dsa-tools uninstalled successfully!"))
 	return nil
 }
 
-// Simple file copy for root case
+// copyFile is a simple file copy used when running as root
 func copyFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {

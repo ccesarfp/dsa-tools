@@ -107,7 +107,7 @@ func Status() error {
 					formattedAt = t.Format("01/02/2006 15:04:05")
 				}
 			}
-			row := migrationRow{base, "\033[32mRan\033[0m", formattedAt}
+			row := migrationRow{base, utils.ApplyColor(utils.Green, "Ran"), formattedAt}
 			rowsData = append(rowsData, row)
 			if len(base) > maxName {
 				maxName = len(base)
@@ -119,7 +119,7 @@ func Status() error {
 				maxAppliedAt = len(formattedAt)
 			}
 		} else {
-			row := migrationRow{base, "\033[33mPending\033[0m", "-"}
+			row := migrationRow{base, utils.ApplyColor(utils.Yellow, "Pending"), "-"}
 			rowsData = append(rowsData, row)
 			if len(base) > maxName {
 				maxName = len(base)

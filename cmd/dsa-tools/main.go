@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"ccesarfp.com/dsa-tools/internal/commands"
+	"ccesarfp.com/dsa-tools/internal/utils"
 )
 
 func main() {
@@ -24,7 +25,7 @@ func run() int {
 	args := os.Args[2:]
 
 	if err := commands.Dispatch(command, args); err != nil {
-		fmt.Printf("Error: %v\n", err)
+		fmt.Printf(utils.ApplyColor(utils.Red, "\nError: \n%v"), err)
 		return 1
 	}
 	return 0
