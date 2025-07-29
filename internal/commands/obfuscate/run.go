@@ -15,13 +15,10 @@ const (
 )
 
 var obfuscateJSFunc = obfuscateJS
+var installObfuscatorFunc = installJavascriptObfuscator
 
 // Run obfuscates files in the given path according to the provided options.
 func Run() error {
-	if err := installJavascriptObfuscator(); err != nil {
-		fmt.Println("Failed to install javascript-obfuscator:", err)
-	}
-
 	fsFlag := flag.NewFlagSet("obfuscate:run", flag.ExitOnError)
 	path := fsFlag.String("path", "", "Path to directory or file to obfuscate")
 	fsFlag.StringVar(path, "p", "", "Shorthand for --path")
@@ -233,10 +230,20 @@ func obfuscateJS(input string, options map[string]interface{}) string {
 	return string(obf)
 }
 
+// Install javascript-obfuscator
 func installJavascriptObfuscator() error {
 	cmd := exec.Command("npm", "install", "-g", obfuscatorPackage)
 	cmd.Stdout = nil
 	cmd.Stderr = nil
 	fmt.Println("Installing javascript-obfuscator globally via npm...")
 	return cmd.Run()
+}
+
+// Init obfuscator installing the javascript-obfuscator
+func InitObfuscator() error {
+	err := installObfuscatorFunc()
+	if err != nil {
+		return fmt.Errorf("Failed to install javascript-obfuscator: %v", err)
+	}
+	return nil
 }

@@ -1,6 +1,7 @@
 package obfuscate
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,5 +74,43 @@ func TestRun_MissingFlags(t *testing.T) {
 	expected := "you must provide both --path and --dest"
 	if !strings.Contains(err.Error(), expected) {
 		t.Errorf("Expected error to contain %q, got %q", expected, err.Error())
+	}
+}
+
+func TestInitObfuscator_Success(t *testing.T) {
+	original := installObfuscatorFunc
+	defer func() { installObfuscatorFunc = original }()
+
+	called := false
+	installObfuscatorFunc = func() error {
+		called = true
+		return nil
+	}
+
+	err := InitObfuscator()
+	if err != nil {
+		t.Errorf("Expected no error, got %v", err)
+	}
+	if !called {
+		t.Error("Expected installObfuscatorFunc to be called")
+	}
+}
+
+func TestInitObfuscator_Failure(t *testing.T) {
+	original := installObfuscatorFunc
+	defer func() { installObfuscatorFunc = original }()
+
+	installObfuscatorFunc = func() error {
+		return errors.New("simulated install failure")
+	}
+
+	err := InitObfuscator()
+	if err == nil {
+		t.Fatal("Expected error, got nil")
+	}
+
+	expected := "Failed to install javascript-obfuscator"
+	if !strings.Contains(err.Error(), expected) {
+		t.Errorf("Unexpected error message: %v", err)
 	}
 }

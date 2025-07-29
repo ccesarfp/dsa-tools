@@ -7,6 +7,7 @@ import (
 // Help prints the available obfuscate commands and flags.
 func Help() error {
 	fmt.Println("Available obfuscate commands:")
+	fmt.Println("  obfuscate:init     Install javascript-obfuscator.")
 	fmt.Println("  obfuscate:run      Obfuscate JavaScript files using javascript-obfuscator.")
 	fmt.Println("\nFlags:")
 	fmt.Println("  --path, -p                         Path to directory or file to obfuscate (required)")
