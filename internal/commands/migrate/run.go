@@ -1,6 +1,8 @@
 package migrate
 
 import (
+	"database/sql"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -31,9 +33,7 @@ func Run() error {
 	}
 
 	if *path == "" {
-		fmt.Println("You must provide a path to migration files with --path or -p")
-		fs.Usage()
-		os.Exit(1)
+		return errors.New("You must provide a path to migration files with --path or -p")
 	}
 
 	dsn, err := utils.BuildMySQLDSN(*dsnFlag)
@@ -52,16 +52,10 @@ func Run() error {
 		return err
 	}
 
-	var files []string
-	err = filepath.WalkDir(*path, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && strings.HasSuffix(d.Name(), ".sql") {
-			files = append(files, path)
-		}
-		return nil
-	})
+	err, files := getFiles(path)
+	if err != nil {
+		return err
+	}
 
 	if err != nil {
 		return fmt.Errorf("failed to walk directory: %w", err)
@@ -74,54 +68,95 @@ func Run() error {
 		return nil
 	}
 
-	fmt.Printf("Found %d migration file(s) in '%s'.\n", len(files), *path)
-
-	applied := map[string]bool{}
-	rows, err := db.Query("SELECT filename FROM migrations")
+	err, applied := getAppliedMigrations(db)
 	if err != nil {
-		return fmt.Errorf("failed to query migrations: %w", err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var fname string
-		if err := rows.Scan(&fname); err != nil {
-			return err
-		}
-		applied[fname] = true
+		return err
 	}
 
 	fmt.Println(strings.Repeat("-", 60))
 
-	var appliedNow int
-	for _, file := range files {
-		base := filepath.Base(file)
-		if applied[base] {
-			fmt.Printf("\033[90m[SKIP]\033[0m %s (already applied)\n", base)
-			continue
-		}
-
-		fmt.Printf("\033[33mMigrating:\033[0m %s\n", base)
-		start := time.Now()
-		content, err := os.ReadFile(file)
-		if err != nil {
-			return fmt.Errorf("failed to read migration file %s: %w", base, err)
-		}
-		_, err = db.Exec(string(content))
-		if err != nil {
-			return fmt.Errorf("failed to execute migration %s: %w", base, err)
-		}
-		_, err = db.Exec("INSERT INTO migrations (filename) VALUES (?)", base)
-		if err != nil {
-			return fmt.Errorf("failed to record migration %s: %w", base, err)
-		}
-		elapsed := time.Since(start).Seconds()
-		fmt.Printf("\033[32mMigrated:\033[0m %s (%.2f seconds)\n", base, elapsed)
-		appliedNow++
+	err, appliedNow := applyMigrations(db, applied, files)
+	if err != nil {
+		return err
 	}
+
 	fmt.Println(strings.Repeat("-", 60))
 	fmt.Printf("Migrations applied this run: %d\n", appliedNow)
 	fmt.Println(strings.Repeat("-", 60))
 
 	return nil
+}
+
+func getFiles(path *string) (error, []string) {
+	var files []string
+	err := filepath.WalkDir(*path, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && strings.HasSuffix(d.Name(), ".sql") {
+			files = append(files, path)
+		}
+		return nil
+	})
+	return err, files
+}
+
+func getAppliedMigrations(db *sql.DB) (error, map[string]bool) {
+
+	rows, err := db.Query("SELECT filename FROM migrations")
+	if err != nil {
+		return fmt.Errorf("failed to query migrations: %w", err), nil
+	}
+	defer rows.Close()
+
+	err, applied := verifyExecutedMigration(rows)
+	if err != nil {
+		return err, nil
+	}
+
+	return nil, applied
+}
+
+func verifyExecutedMigration(rows *sql.Rows) (error, map[string]bool) {
+	applied := map[string]bool{}
+	for rows.Next() {
+		var fname string
+		if err := rows.Scan(&fname); err != nil {
+			return err, applied
+		}
+		applied[fname] = true
+	}
+
+	return nil, applied
+}
+
+func applyMigrations(db *sql.DB, applied map[string]bool, files []string) (error, int) {
+	var appliedNow int
+	for _, file := range files {
+		base := filepath.Base(file)
+		if applied[base] {
+			fmt.Printf("%v %s (already applied)\n", utils.ApplyColor(utils.Grey, "[SKIP]"), base)
+			continue
+		}
+
+		fmt.Printf("%v %s\n", utils.ApplyColor(utils.Yellow, "Migrating:"), base)
+		start := time.Now()
+		content, err := os.ReadFile(file)
+		if err != nil {
+			return fmt.Errorf("failed to read migration file %s: %w", base, err), 0
+		}
+		_, err = db.Exec(string(content))
+		if err != nil {
+			return fmt.Errorf("failed to execute migration %s: %w", base, err), 0
+		}
+		_, err = db.Exec("INSERT INTO migrations (filename) VALUES (?)", base)
+		if err != nil {
+			return fmt.Errorf("failed to record migration %s: %w", base, err), 0
+		}
+		elapsed := time.Since(start).Seconds()
+		fmt.Printf("%v %s (%.2f seconds)\n", utils.ApplyColor(utils.Green, "Migrated:"), base, elapsed)
+		appliedNow++
+	}
+
+	return nil, appliedNow
 }
