@@ -4,14 +4,16 @@ ARG TARGETOS
 ARG TARGETARCH
 ARG CGO_ENABLED=0
 
+ENV GOOS=${TARGETOS} \
+    GOARCH=${TARGETARCH} \
+    CGO_ENABLED=${CGO_ENABLED}
+
 WORKDIR /app
 
 COPY go.mod go.sum ./
-RUN go mod download
+RUN go mod download && go mod verify
 
 COPY . .
 
-RUN mkdir -p bin
-
-RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=${CGO_ENABLED} \
-    go build -o bin/dsa-tools ./cmd/dsa-tools/main.go
+RUN mkdir -p bin && \
+    go build -ldflags="-s -w" -o bin/dsa-tools ./cmd/dsa-tools/main.go
