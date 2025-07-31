@@ -5,8 +5,9 @@ import (
 	"os"
 	"strings"
 
-	"ccesarfp.com/dsa-tools/internal/commands"
-	"ccesarfp.com/dsa-tools/internal/utils"
+	"ccesarfp.com/dsa-tools/internal/cli"
+	"ccesarfp.com/dsa-tools/internal/commands/help"
+	"ccesarfp.com/dsa-tools/internal/core"
 )
 
 func main() {
@@ -17,15 +18,23 @@ func run() int {
 	if len(os.Args) < 2 {
 		fmt.Println("No command provided.")
 		fmt.Println(strings.Repeat("-", 60))
-		commands.HelpCommand()
+		help.HelpCommand()
 		return 1
 	}
 
 	command := os.Args[1]
-	args := os.Args[2:]
+	subcommand := ""
+	if len(os.Args) > 2 {
+		subcommand = os.Args[2]
+	}
 
-	if err := commands.Dispatch(command, args); err != nil {
-		fmt.Printf(utils.ApplyColor(utils.Red, "\nError: \n%v"), err)
+	args := []string{}
+	if len(os.Args) > 3 {
+		args = os.Args[3:]
+	}
+
+	if err := cli.Dispatch(command, args, subcommand); err != nil {
+		fmt.Printf(core.ApplyColor(core.Red, "\nError: \n%v"), err)
 		return 1
 	}
 	return 0
